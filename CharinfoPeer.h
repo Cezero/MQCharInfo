@@ -2,7 +2,9 @@
 
 #include "charinfo.pb.h"
 #include <memory>
+#include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace charinfo {
@@ -130,6 +132,10 @@ public:
 	bool has_lua = false;
 	PeerLuaInfo lua;
 
+	// Receiver-side indexes (not exposed as Lua fields). Buff then ShortBuff; Buff wins on ID collision.
+	std::unordered_map<int32_t, int32_t> buff_duration_by_id;
+	std::unordered_map<int32_t, int32_t> pet_buff_duration_by_id;
+
 private:
 	bool m_invalidated = false;
 };
@@ -140,8 +146,27 @@ CharinfoPeer FromPublish(const mq::proto::charinfo::CharinfoPublish& pub);
 // Apply a single FieldUpdate to an existing CharinfoPeer. Recomputes Zone.Distance when zone is updated.
 bool ApplyFieldUpdate(const mq::proto::charinfo::FieldUpdate& update, CharinfoPeer* peer);
 
+// Rebuild spellId→duration maps from buff / short_buff / pet_buff vectors.
+void RebuildBuffDurationIndexes(CharinfoPeer& peer);
+
 // Stacks / StacksPet using CharinfoPeer data.
 bool StacksForPeer(const CharinfoPeer& peer, const char* spellNameOrId);
 bool StacksPetForPeer(const CharinfoPeer& peer, const char* spellNameOrId);
+
+// HasBuff / GetBuffDuration (O(1) via indexes). Resolve string via GetSpellByName like Stacks.
+bool HasBuffForPeer(const CharinfoPeer& peer, int32_t spellId);
+bool HasBuffForPeer(const CharinfoPeer& peer, const char* spellNameOrId);
+std::optional<int32_t> GetBuffDurationForPeer(const CharinfoPeer& peer, int32_t spellId);
+std::optional<int32_t> GetBuffDurationForPeer(const CharinfoPeer& peer, const char* spellNameOrId);
+
+bool HasPetBuffForPeer(const CharinfoPeer& peer, int32_t spellId);
+bool HasPetBuffForPeer(const CharinfoPeer& peer, const char* spellNameOrId);
+std::optional<int32_t> GetPetBuffDurationForPeer(const CharinfoPeer& peer, int32_t spellId);
+std::optional<int32_t> GetPetBuffDurationForPeer(const CharinfoPeer& peer, const char* spellNameOrId);
+
+// Injured peers index (PctHPs < 100).
+void SyncInjuredPeer(const std::string& name, int32_t pctHps);
+void RemoveInjuredPeer(const std::string& name);
+std::vector<std::string> GetInjuredPeerNames();
 
 } // namespace charinfo

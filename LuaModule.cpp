@@ -1,6 +1,7 @@
 /*
  * Lua module for MQCharinfo: require("plugin.charinfo")
- * Exposes GetInfo, GetPeers, GetPeerCnt. Peer table from GetInfo includes Stacks/StacksPet.
+ * Exposes GetInfo, GetPeers, GetPeerCnt, GetInjuredPeers. Peer table from GetInfo includes
+ * Stacks/StacksPet/HasBuff/GetBuffDuration/HasPetBuff/GetPetBuffDuration.
  * Peer data is bound as usertypes (CharinfoPeer) so Lua reads from C++ without table copies.
  *
  * IMPORTANT (do not change without testing require("plugin.charinfo") and the loader):
@@ -18,7 +19,9 @@
 
 #include <sol/sol.hpp>
 #include <algorithm>
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <tuple>
 #include <vector>
 
@@ -281,6 +284,60 @@ static void RegisterCharInfoUsertypes(sol::state_view L)
 				if (t == sol::type::string) return charinfo::StacksPetForPeer(peer, spellArg.as<std::string>().c_str());
 				if (t == sol::type::number) return charinfo::StacksPetForPeer(peer, std::to_string(static_cast<int>(spellArg.as<double>())).c_str());
 				return false; }),
+		"HasBuff", sol::overload(
+			[](const charinfo::CharinfoPeer &peer, const std::string &spell) {
+				return !peer.invalidated() && charinfo::HasBuffForPeer(peer, spell.c_str()); },
+			[](const charinfo::CharinfoPeer &peer, const sol::object &spellArg) -> bool {
+				if (peer.invalidated()) return false;
+				sol::type t = spellArg.get_type();
+				if (t == sol::type::string) return charinfo::HasBuffForPeer(peer, spellArg.as<std::string>().c_str());
+				if (t == sol::type::number) return charinfo::HasBuffForPeer(peer, static_cast<int32_t>(spellArg.as<double>()));
+				return false; }),
+		"GetBuffDuration", sol::overload(
+			[](const charinfo::CharinfoPeer &peer, const std::string &spell, sol::this_state L) -> sol::object {
+				if (peer.invalidated()) return sol::make_object(L, sol::lua_nil);
+				auto d = charinfo::GetBuffDurationForPeer(peer, spell.c_str());
+				if (!d) return sol::make_object(L, sol::lua_nil);
+				return sol::make_object(L, *d);
+			},
+			[](const charinfo::CharinfoPeer &peer, const sol::object &spellArg, sol::this_state L) -> sol::object {
+				if (peer.invalidated()) return sol::make_object(L, sol::lua_nil);
+				std::optional<int32_t> d;
+				sol::type t = spellArg.get_type();
+				if (t == sol::type::string)
+					d = charinfo::GetBuffDurationForPeer(peer, spellArg.as<std::string>().c_str());
+				else if (t == sol::type::number)
+					d = charinfo::GetBuffDurationForPeer(peer, static_cast<int32_t>(spellArg.as<double>()));
+				if (!d) return sol::make_object(L, sol::lua_nil);
+				return sol::make_object(L, *d);
+			}),
+		"HasPetBuff", sol::overload(
+			[](const charinfo::CharinfoPeer &peer, const std::string &spell) {
+				return !peer.invalidated() && charinfo::HasPetBuffForPeer(peer, spell.c_str()); },
+			[](const charinfo::CharinfoPeer &peer, const sol::object &spellArg) -> bool {
+				if (peer.invalidated()) return false;
+				sol::type t = spellArg.get_type();
+				if (t == sol::type::string) return charinfo::HasPetBuffForPeer(peer, spellArg.as<std::string>().c_str());
+				if (t == sol::type::number) return charinfo::HasPetBuffForPeer(peer, static_cast<int32_t>(spellArg.as<double>()));
+				return false; }),
+		"GetPetBuffDuration", sol::overload(
+			[](const charinfo::CharinfoPeer &peer, const std::string &spell, sol::this_state L) -> sol::object {
+				if (peer.invalidated()) return sol::make_object(L, sol::lua_nil);
+				auto d = charinfo::GetPetBuffDurationForPeer(peer, spell.c_str());
+				if (!d) return sol::make_object(L, sol::lua_nil);
+				return sol::make_object(L, *d);
+			},
+			[](const charinfo::CharinfoPeer &peer, const sol::object &spellArg, sol::this_state L) -> sol::object {
+				if (peer.invalidated()) return sol::make_object(L, sol::lua_nil);
+				std::optional<int32_t> d;
+				sol::type t = spellArg.get_type();
+				if (t == sol::type::string)
+					d = charinfo::GetPetBuffDurationForPeer(peer, spellArg.as<std::string>().c_str());
+				else if (t == sol::type::number)
+					d = charinfo::GetPetBuffDurationForPeer(peer, static_cast<int32_t>(spellArg.as<double>()));
+				if (!d) return sol::make_object(L, sol::lua_nil);
+				return sol::make_object(L, *d);
+			}),
 		sol::meta_function::to_string, [](const charinfo::CharinfoPeer &peer) {
 			if (peer.invalidated()) return std::string("(invalidated peer)");
 			return std::string("CharinfoPeer(") + peer.name + ")"; },
@@ -324,6 +381,16 @@ PLUGIN_API bool CreateLuaModule(sol::this_state s, sol::object& out_module)
 	module["GetPeerCnt"] = []()
 	{
 		return static_cast<int>(charinfo::GetPeers().size());
+	};
+
+	module["GetInjuredPeers"] = [](sol::this_state L)
+	{
+		sol::state_view sv(L);
+		const auto names = charinfo::GetInjuredPeerNames();
+		sol::table arr = sv.create_table();
+		for (size_t i = 0; i < names.size(); i++)
+			arr[i + 1] = names[i];
+		return sol::make_object(L, arr);
 	};
 
 	// Callable: charinfo(name) == GetInfo(name).

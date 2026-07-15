@@ -25,14 +25,18 @@ You can instead use **`require("mqcharinfo")`** for the same API with EmmyLua an
 | `charinfo.GetInfo(name)` | Returns the peer table for character `name`, or `nil` if not found. |
 | `charinfo.GetPeers()` | Returns a sorted array of peer character names. |
 | `charinfo.GetPeerCnt()` | Returns the number of peers. |
+| `charinfo.GetInjuredPeers()` | Returns a sorted array of peer names with `PctHPs < 100`. |
 | `charinfo(name)` | Same as `GetInfo(name)` (module is callable). |
 
-**Stacks / StacksPet** (on the table returned by `GetInfo(name)` and `charinfo(name)`):
+**Stacks / StacksPet / HasBuff / GetBuffDuration** (on the table returned by `GetInfo(name)` and `charinfo(name)`):
 
-These are methods and must be called with a colon: use `peer:Stacks(spell)` and `peer:StacksPet(spell)`, not `peer.Stacks(spell)`.
+These are methods and must be called with a colon: use `peer:Stacks(spell)`, not `peer.Stacks(spell)`.
 
-- `peer:Stacks(spell)` — `true` if the given spell (name or ID string) would stack with all of this peer’s long and short buffs. Accepts a string or number (spell ID).
+- `peer:Stacks(spell)` — `true` if the given spell (name or ID) would stack with all of this peer’s long and short buffs. Accepts a string or number (spell ID).
 - `peer:StacksPet(spell)` — same, but for the peer’s pet buffs.
+- `peer:HasBuff(spell)` — `true` if the peer has this spell ID on Buff or ShortBuff (O(1) index; no Lua Buff table copy).
+- `peer:GetBuffDuration(spell)` — remaining duration ms for that buff, or `nil` if absent.
+- `peer:HasPetBuff(spell)` / `peer:GetPetBuffDuration(spell)` — same for pet buffs.
 
 ---
 

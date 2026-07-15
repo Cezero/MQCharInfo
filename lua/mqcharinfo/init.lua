@@ -110,12 +110,17 @@
 ---@field Lua CharinfoPeerLua|nil
 ---@field Stacks fun(self: CharinfoPeer, spell: string|number): boolean
 ---@field StacksPet fun(self: CharinfoPeer, spell: string|number): boolean
+---@field HasBuff fun(self: CharinfoPeer, spell: string|number): boolean
+---@field GetBuffDuration fun(self: CharinfoPeer, spell: string|number): number|nil
+---@field HasPetBuff fun(self: CharinfoPeer, spell: string|number): boolean
+---@field GetPetBuffDuration fun(self: CharinfoPeer, spell: string|number): number|nil
 
 ---@class CharinfoModule
 --- Module is also callable: charinfo(name) returns the same as charinfo.GetInfo(name).
 ---@field GetInfo fun(name: string): CharinfoPeer|nil
 ---@field GetPeers fun(): string[]
 ---@field GetPeerCnt fun(): number
+---@field GetInjuredPeers fun(): string[]
 
 local native = require("plugin.charinfo")
 
@@ -124,6 +129,7 @@ local M = {
 	GetInfo = native.GetInfo,
 	GetPeers = native.GetPeers,
 	GetPeerCnt = native.GetPeerCnt,
+	GetInjuredPeers = native.GetInjuredPeers,
 }
 
 setmetatable(M, {
