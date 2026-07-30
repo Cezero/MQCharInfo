@@ -1305,6 +1305,39 @@ bool StacksForPeer(const CharinfoPeer& peer, const char* spellNameOrId)
 	return true;
 }
 
+bool StacksForPeerIgnoring(const CharinfoPeer& peer, int32_t spellId, const std::unordered_set<int32_t>& ignoreIds)
+{
+	if (spellId <= 0)
+		return false;
+	EQ_Spell* testSpell = GetSpellByID(spellId);
+	if (!testSpell)
+		return false;
+
+	auto shouldIgnore = [&](int32_t id) {
+		return ignoreIds.find(id) != ignoreIds.end();
+	};
+
+	for (const auto& entry : peer.buff) {
+		if (entry.spell.id <= 0) continue;
+		if (shouldIgnore(entry.spell.id)) continue;
+		EQ_Spell* buffSpell = GetSpellByID(entry.spell.id);
+		if (!buffSpell) continue;
+		if (buffSpell == testSpell || !WillStackWith(testSpell, buffSpell))
+			return false;
+	}
+	for (const auto& entry : peer.short_buff) {
+		if (entry.spell.id <= 0) continue;
+		if (shouldIgnore(entry.spell.id)) continue;
+		EQ_Spell* buffSpell = GetSpellByID(entry.spell.id);
+		if (!buffSpell) continue;
+		if (!IsBardSong(buffSpell) && !(IsSPAEffect(testSpell, SPA_CHANGE_FORM) && !testSpell->DurationWindow)) {
+			if (buffSpell == testSpell || !WillStackWith(testSpell, buffSpell))
+				return false;
+		}
+	}
+	return true;
+}
+
 bool StacksPetForPeer(const CharinfoPeer& peer, const char* spellNameOrId)
 {
 	if (!spellNameOrId || !spellNameOrId[0])

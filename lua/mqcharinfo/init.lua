@@ -121,6 +121,15 @@
 ---@field GetPeers fun(): string[]
 ---@field GetPeerCnt fun(): number
 ---@field GetInjuredPeers fun(): string[]
+---@field RegisterHealWatcher fun(params: table): boolean
+---@field DeregisterHealWatcher fun(params: table): boolean
+---@field RegisterBuffWatcher fun(params: table): boolean
+---@field DeregisterBuffWatcher fun(params: table): boolean
+---@field RegisterCureWatcher fun(params: table): boolean
+---@field DeregisterCureWatcher fun(params: table): boolean
+---@field GetWatchList fun(kind: string, scope: string, spellId: number): number[]
+---@field GetWatchCount fun(kind: string, scope: string, spellId: number): number
+---@field ClearWatchers fun(kind?: string)
 
 local native = require("plugin.charinfo")
 
@@ -130,6 +139,15 @@ local M = {
 	GetPeers = native.GetPeers,
 	GetPeerCnt = native.GetPeerCnt,
 	GetInjuredPeers = native.GetInjuredPeers,
+	RegisterHealWatcher = native.RegisterHealWatcher,
+	DeregisterHealWatcher = native.DeregisterHealWatcher,
+	RegisterBuffWatcher = native.RegisterBuffWatcher,
+	DeregisterBuffWatcher = native.DeregisterBuffWatcher,
+	RegisterCureWatcher = native.RegisterCureWatcher,
+	DeregisterCureWatcher = native.DeregisterCureWatcher,
+	GetWatchList = native.GetWatchList,
+	GetWatchCount = native.GetWatchCount,
+	ClearWatchers = native.ClearWatchers,
 }
 
 setmetatable(M, {

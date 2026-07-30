@@ -13,6 +13,7 @@
 
 #include "Charinfo.h"
 #include "CharinfoPeer.h"
+#include "Watchers.h"
 #include "mq/Plugin.h"
 
 #include <eqlib/game/Spells.h>
@@ -350,6 +351,96 @@ static void RegisterCharInfoUsertypes(sol::state_view L)
 
 } // namespace
 
+namespace {
+
+std::vector<std::string> ReadStringArray(const sol::table& t, const char* key)
+{
+	std::vector<std::string> out;
+	sol::object obj = t[key];
+	if (!obj.is<sol::table>())
+		return out;
+	sol::table arr = obj.as<sol::table>();
+	for (auto& kv : arr) {
+		if (kv.second.is<std::string>())
+			out.push_back(kv.second.as<std::string>());
+	}
+	return out;
+}
+
+std::vector<int32_t> ReadIntArray(const sol::table& t, const char* key)
+{
+	std::vector<int32_t> out;
+	sol::object obj = t[key];
+	if (!obj.is<sol::table>())
+		return out;
+	sol::table arr = obj.as<sol::table>();
+	for (auto& kv : arr) {
+		if (kv.second.is<double>())
+			out.push_back(static_cast<int32_t>(kv.second.as<double>()));
+		else if (kv.second.is<int>())
+			out.push_back(kv.second.as<int>());
+	}
+	return out;
+}
+
+int32_t ReadInt(const sol::table& t, const char* key, int32_t def = 0)
+{
+	sol::object obj = t[key];
+	if (obj.is<double>())
+		return static_cast<int32_t>(obj.as<double>());
+	if (obj.is<int>())
+		return obj.as<int>();
+	return def;
+}
+
+std::string ReadString(const sol::table& t, const char* key)
+{
+	sol::object obj = t[key];
+	if (obj.is<std::string>())
+		return obj.as<std::string>();
+	return {};
+}
+
+bool ParseHealParams(const sol::table& t, charinfo::HealWatcherParams* out)
+{
+	if (!out) return false;
+	out->spellId = ReadInt(t, "spellId");
+	if (!charinfo::ParseWatcherScope(ReadString(t, "scope"), &out->scope))
+		return false;
+	out->minHp = ReadInt(t, "minHp", 0);
+	out->maxHp = ReadInt(t, "maxHp", 100);
+	out->classes = ReadStringArray(t, "classes");
+	out->names = ReadStringArray(t, "names");
+	return out->spellId > 0;
+}
+
+bool ParseBuffParams(const sol::table& t, charinfo::BuffWatcherParams* out)
+{
+	if (!out) return false;
+	out->spellId = ReadInt(t, "spellId");
+	if (!charinfo::ParseWatcherScope(ReadString(t, "scope"), &out->scope))
+		return false;
+	out->classes = ReadStringArray(t, "classes");
+	out->names = ReadStringArray(t, "names");
+	out->equivIds = ReadIntArray(t, "equivIds");
+	return out->spellId > 0;
+}
+
+bool ParseCureParams(const sol::table& t, charinfo::CureWatcherParams* out)
+{
+	if (!out) return false;
+	out->spellId = ReadInt(t, "spellId");
+	if (!charinfo::ParseWatcherScope(ReadString(t, "scope"), &out->scope))
+		return false;
+	if (!charinfo::ParseCureType(ReadString(t, "cureType"), &out->cureType))
+		return false;
+	out->classes = ReadStringArray(t, "classes");
+	out->names = ReadStringArray(t, "names");
+	return out->spellId > 0;
+}
+
+} // namespace
+
 PLUGIN_API bool CreateLuaModule(sol::this_state s, sol::object& out_module)
 {
 	sol::state_view L(s);
@@ -392,6 +483,86 @@ PLUGIN_API bool CreateLuaModule(sol::this_state s, sol::object& out_module)
 			arr[i + 1] = names[i];
 		return sol::make_object(L, arr);
 	};
+
+	module["RegisterHealWatcher"] = [](sol::table t) {
+		charinfo::HealWatcherParams p;
+		if (!ParseHealParams(t, &p))
+			return false;
+		return charinfo::RegisterHealWatcher(p);
+	};
+	module["DeregisterHealWatcher"] = [](sol::table t) {
+		charinfo::HealWatcherParams p;
+		if (!ParseHealParams(t, &p))
+			return false;
+		return charinfo::DeregisterHealWatcher(p);
+	};
+	module["RegisterBuffWatcher"] = [](sol::table t) {
+		charinfo::BuffWatcherParams p;
+		if (!ParseBuffParams(t, &p))
+			return false;
+		return charinfo::RegisterBuffWatcher(p);
+	};
+	module["DeregisterBuffWatcher"] = [](sol::table t) {
+		charinfo::BuffWatcherParams p;
+		if (!ParseBuffParams(t, &p))
+			return false;
+		return charinfo::DeregisterBuffWatcher(p);
+	};
+	module["RegisterCureWatcher"] = [](sol::table t) {
+		charinfo::CureWatcherParams p;
+		if (!ParseCureParams(t, &p))
+			return false;
+		return charinfo::RegisterCureWatcher(p);
+	};
+	module["DeregisterCureWatcher"] = [](sol::table t) {
+		charinfo::CureWatcherParams p;
+		if (!ParseCureParams(t, &p))
+			return false;
+		return charinfo::DeregisterCureWatcher(p);
+	};
+
+	module["GetWatchList"] = [](sol::this_state L, const std::string& kindStr, const std::string& scopeStr, sol::object spellObj) -> sol::object {
+		charinfo::WatcherKind kind;
+		charinfo::WatcherScope scope;
+		if (!charinfo::ParseWatcherKind(kindStr, &kind) || !charinfo::ParseWatcherScope(scopeStr, &scope))
+			return sol::lua_nil;
+		int32_t spellId = 0;
+		if (spellObj.is<double>())
+			spellId = static_cast<int32_t>(spellObj.as<double>());
+		else if (spellObj.is<int>())
+			spellId = spellObj.as<int>();
+		else
+			return sol::lua_nil;
+		sol::state_view sv(L);
+		const auto ids = charinfo::GetWatchList(kind, scope, spellId);
+		sol::table arr = sv.create_table();
+		for (size_t i = 0; i < ids.size(); i++)
+			arr[i + 1] = ids[i];
+		return sol::make_object(L, arr);
+	};
+
+	module["GetWatchCount"] = [](const std::string& kindStr, const std::string& scopeStr, sol::object spellObj) {
+		charinfo::WatcherKind kind;
+		charinfo::WatcherScope scope;
+		if (!charinfo::ParseWatcherKind(kindStr, &kind) || !charinfo::ParseWatcherScope(scopeStr, &scope))
+			return 0;
+		int32_t spellId = 0;
+		if (spellObj.is<double>())
+			spellId = static_cast<int32_t>(spellObj.as<double>());
+		else if (spellObj.is<int>())
+			spellId = spellObj.as<int>();
+		else
+			return 0;
+		return charinfo::GetWatchCount(kind, scope, spellId);
+	};
+
+	module["ClearWatchers"] = sol::overload(
+		[]() { charinfo::ClearWatchers(); },
+		[](const std::string& kindStr) {
+			charinfo::WatcherKind kind;
+			if (charinfo::ParseWatcherKind(kindStr, &kind))
+				charinfo::ClearWatchers(kind);
+		});
 
 	// Callable: charinfo(name) == GetInfo(name).
 	module[sol::metatable_key] = L.create_table_with(

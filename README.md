@@ -18,7 +18,7 @@ You can instead use **`require("mqcharinfo")`** for the same API with EmmyLua an
 
 ---
 
-## API (read-only)
+## API (read-only peers + watchers)
 
 | Function | Description |
 |----------|-------------|
@@ -27,6 +27,20 @@ You can instead use **`require("mqcharinfo")`** for the same API with EmmyLua an
 | `charinfo.GetPeerCnt()` | Returns the number of peers. |
 | `charinfo.GetInjuredPeers()` | Returns a sorted array of peer names with `PctHPs < 100`. |
 | `charinfo(name)` | Same as `GetInfo(name)` (module is callable). |
+
+### Watchers (heal / buff / cure)
+
+Register criteria keyed by **signature** (spell + scope + filters). Queries union all watchers for `(kind, scope, spellId)` and return **spawn IDs** (self never included; same-zone via `Zone.ShortName` match).
+
+| Function | Description |
+|----------|-------------|
+| `RegisterHealWatcher({ spellId, scope, minHp, maxHp, classes?, names? })` | `scope`: `LIST` \| `INGROUP` \| `GRPAGG` \| `ALL`. `names` required for `LIST`. |
+| `RegisterBuffWatcher({ spellId, scope, classes?, names?, equivIds? })` | Needs buff (missing or duration &lt; 20s) **and** stacks. |
+| `RegisterCureWatcher({ spellId, cureType, scope, classes?, names? })` | `cureType`: `POISON` \| `DISEASE` \| `CURSE` \| `CORRUPTION`. |
+| `DeregisterHealWatcher` / `DeregisterBuffWatcher` / `DeregisterCureWatcher` | Same table fields as register. |
+| `GetWatchList(kind, scope, spellId)` | Union of matching spawn IDs for that triple. |
+| `GetWatchCount(kind, scope, spellId)` | Size of that union (use for `GRPAGG`). |
+| `ClearWatchers()` / `ClearWatchers(kind)` | Remove all, or only `HEAL` / `BUFF` / `CURE`. |
 
 **Stacks / StacksPet / HasBuff / GetBuffDuration** (on the table returned by `GetInfo(name)` and `charinfo(name)`):
 

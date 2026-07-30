@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace charinfo {
@@ -152,6 +153,8 @@ void RebuildBuffDurationIndexes(CharinfoPeer& peer);
 // Stacks / StacksPet using CharinfoPeer data.
 bool StacksForPeer(const CharinfoPeer& peer, const char* spellNameOrId);
 bool StacksPetForPeer(const CharinfoPeer& peer, const char* spellNameOrId);
+// Like StacksForPeer, but ignore stack conflicts with spell IDs in ignoreIds (refresh path).
+bool StacksForPeerIgnoring(const CharinfoPeer& peer, int32_t spellId, const std::unordered_set<int32_t>& ignoreIds);
 
 // HasBuff / GetBuffDuration (O(1) via indexes). Resolve string via GetSpellByName like Stacks.
 bool HasBuffForPeer(const CharinfoPeer& peer, int32_t spellId);
