@@ -300,6 +300,7 @@ CharinfoPeer FromPublish(const mq::proto::charinfo::CharinfoPublish& pub)
 	p.casting_spell_id = pub.casting_spell_id();
 	p.combat_state = pub.combat_state();
 	p.version = pub.version();
+	p.height = pub.height();
 
 	p.class_info.name = pub.class_info().name();
 	p.class_info.short_name = pub.class_info().short_name();
@@ -476,6 +477,7 @@ bool BuildPublishPayload(mq::proto::charinfo::CharinfoPublish* out)
 	out->set_name(pLocalPlayer->DisplayedName);
 	out->set_id(pLocalPlayer->SpawnID);
 	out->set_level(pLocalPlayer->Level);
+	out->set_height(pLocalPlayer->AvatarHeight);
 
 	int classId = pLocalPlayer->GetClass();
 	auto* ci = out->mutable_class_info();
@@ -902,6 +904,7 @@ bool BuildUpdatePayload(const mq::proto::charinfo::CharinfoPublish& current,
 		auto* list = u->mutable_int32_list(); for (int i = 0; i < current.gem_size(); i++) list->add_value(current.gem(i)); any = true;
 	}
 	ADD_SCALAR_F(version, Id::FIELD_version);
+	ADD_SCALAR_F(height, Id::FIELD_height);
 	if (current.has_experience() || previous.has_experience()) {
 		if (current.experience().SerializeAsString() != previous.experience().SerializeAsString()) {
 			auto* u = out->add_updates(); u->set_field_id(Id::FIELD_experience); *u->mutable_experience() = current.experience(); any = true;
@@ -1027,6 +1030,7 @@ bool ApplyFieldUpdate(const mq::proto::charinfo::FieldUpdate& update,
 		}
 		break;
 	case Id::FIELD_version: if (update.has_f()) peer->set_version(update.f()); break;
+	case Id::FIELD_height: if (update.has_f()) peer->set_height(update.f()); break;
 	case Id::FIELD_experience: if (update.has_experience()) *peer->mutable_experience() = update.experience(); break;
 	case Id::FIELD_make_camp: if (update.has_make_camp()) *peer->mutable_make_camp() = update.make_camp(); break;
 	case Id::FIELD_macro: if (update.has_macro()) *peer->mutable_macro() = update.macro(); break;
@@ -1209,6 +1213,7 @@ bool ApplyFieldUpdate(const mq::proto::charinfo::FieldUpdate& update, CharinfoPe
 		}
 		break;
 	case Id::FIELD_version: if (update.has_f()) peer->version = update.f(); break;
+	case Id::FIELD_height: if (update.has_f()) peer->height = update.f(); break;
 	case Id::FIELD_experience:
 		if (update.has_experience()) {
 			PeerExperienceInfo ex;

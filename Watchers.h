@@ -50,6 +50,7 @@ struct BuffWatcherParams {
 	std::vector<std::string> classes;
 	std::vector<std::string> names;
 	std::vector<int32_t> equivIds;
+	float height = 0.f; // 0 = unset; match when peer.height > height
 };
 
 struct CureWatcherParams {

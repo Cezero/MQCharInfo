@@ -68,6 +68,7 @@
 ---@field Name string
 ---@field ID number
 ---@field Level number
+---@field Height number
 ---@field PctHPs number
 ---@field PctMana number
 ---@field TargetHP number

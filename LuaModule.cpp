@@ -219,6 +219,7 @@ static void RegisterCharInfoUsertypes(sol::state_view L)
 		"Name", MakePeerFieldProperty(&charinfo::CharinfoPeer::name),
 		"ID", MakePeerFieldProperty(&charinfo::CharinfoPeer::id),
 		"Level", MakePeerFieldProperty(&charinfo::CharinfoPeer::level),
+		"Height", MakePeerFieldProperty(&charinfo::CharinfoPeer::height),
 		"PctHPs", MakePeerFieldProperty(&charinfo::CharinfoPeer::pct_hps),
 		"PctMana", MakePeerFieldProperty(&charinfo::CharinfoPeer::pct_mana),
 		"TargetHP", MakePeerFieldProperty(&charinfo::CharinfoPeer::target_hp),
@@ -393,6 +394,16 @@ int32_t ReadInt(const sol::table& t, const char* key, int32_t def = 0)
 	return def;
 }
 
+float ReadFloat(const sol::table& t, const char* key, float def = 0.f)
+{
+	sol::object obj = t[key];
+	if (obj.is<double>())
+		return static_cast<float>(obj.as<double>());
+	if (obj.is<int>())
+		return static_cast<float>(obj.as<int>());
+	return def;
+}
+
 std::string ReadString(const sol::table& t, const char* key)
 {
 	sol::object obj = t[key];
@@ -423,6 +434,7 @@ bool ParseBuffParams(const sol::table& t, charinfo::BuffWatcherParams* out)
 	out->classes = ReadStringArray(t, "classes");
 	out->names = ReadStringArray(t, "names");
 	out->equivIds = ReadIntArray(t, "equivIds");
+	out->height = ReadFloat(t, "height", 0.f);
 	return out->spellId > 0;
 }
 

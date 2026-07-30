@@ -35,7 +35,7 @@ Register criteria keyed by **signature** (spell + scope + filters). Queries unio
 | Function | Description |
 |----------|-------------|
 | `RegisterHealWatcher({ spellId, scope, minHp, maxHp, classes?, names? })` | `scope`: `LIST` \| `INGROUP` \| `GRPAGG` \| `ALL`. `names` required for `LIST`. |
-| `RegisterBuffWatcher({ spellId, scope, classes?, names?, equivIds? })` | Needs buff (missing or duration &lt; 20s) **and** stacks. |
+| `RegisterBuffWatcher({ spellId, scope, classes?, names?, equivIds?, height? })` | Needs buff (missing or duration &lt; 20s) **and** stacks. Optional `height` (&gt; 0): peer `Height` must exceed it. |
 | `RegisterCureWatcher({ spellId, cureType, scope, classes?, names? })` | `cureType`: `POISON` \| `DISEASE` \| `CURSE` \| `CORRUPTION`. |
 | `DeregisterHealWatcher` / `DeregisterBuffWatcher` / `DeregisterCureWatcher` | Same table fields as register. |
 | `GetWatchList(kind, scope, spellId)` | Union of matching spawn IDs for that triple. |
@@ -65,6 +65,7 @@ Each peer is a table with the following keys. All data is read-only and comes fr
 | `Name` | string | Character name. |
 | `ID` | number | Spawn ID. |
 | `Level` | number | Level. |
+| `Height` | number | Avatar height (same as `Spawn.Height`). |
 | `PctHPs` | number | HP percent (0–100). |
 | `PctMana` | number | Mana percent (0–100). |
 | `TargetHP` | number | Current target’s HP percent (0–100). |

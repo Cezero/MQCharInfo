@@ -214,6 +214,8 @@ bool BuffMatches(const BuffWatcherParams& p, const CharinfoPeer& peer)
 		return false;
 	if (!ClassAllowed(p.classes, peer.class_info.short_name))
 		return false;
+	if (p.height > 0.f && !(peer.height > p.height))
+		return false;
 	return BuffNeedsAndStacks(p, peer);
 }
 
@@ -273,7 +275,8 @@ bool BuffParamsEqual(const BuffWatcherParams& a, const BuffWatcherParams& b)
 		&& a.scope == b.scope
 		&& a.classes == b.classes
 		&& a.names == b.names
-		&& a.equivIds == b.equivIds;
+		&& a.equivIds == b.equivIds
+		&& a.height == b.height;
 }
 
 bool CureParamsEqual(const CureWatcherParams& a, const CureWatcherParams& b)

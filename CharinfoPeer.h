@@ -112,6 +112,7 @@ public:
 	int32_t casting_spell_id = 0;
 	int32_t combat_state = 0;
 	float version = 0;
+	float height = 0; // AvatarHeight; matches Spawn.Height
 
 	// Nested
 	PeerClassInfo class_info;

@@ -44,6 +44,12 @@ static void DrawPeerData(const charinfo::CharinfoPeer& peer)
 
 	ImGui::TableNextRow();
 	ImGui::TableSetColumnIndex(0);
+	ImGui::Text("Height");
+	ImGui::TableSetColumnIndex(1);
+	ImGui::Text("%.3f", peer.height);
+
+	ImGui::TableNextRow();
+	ImGui::TableSetColumnIndex(0);
 	ImGui::Text("PctHPs");
 	ImGui::TableSetColumnIndex(1);
 	ImGui::Text("%d", peer.pct_hps);
@@ -542,6 +548,8 @@ static void DrawBuffCriteria(const charinfo::BuffWatcherParams& p)
 {
 	ImGui::Text("classes: %s", JoinStrings(p.classes).c_str());
 	ImGui::Text("equivIds: %s", JoinInts(p.equivIds).c_str());
+	if (p.height > 0.f)
+		ImGui::Text("height > %.3f", p.height);
 	if (p.scope == charinfo::WatcherScope::List)
 		ImGui::Text("names: %s", JoinStrings(p.names).c_str());
 }
