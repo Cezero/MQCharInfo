@@ -35,7 +35,7 @@ Register criteria keyed by **signature** (spell + scope + filters). Queries unio
 | Function | Description |
 |----------|-------------|
 | `RegisterHealWatcher({ spellId, scope, minHp, maxHp, classes?, names? })` | `scope`: `LIST` \| `INGROUP` \| `GRPAGG` \| `ALL`. `names` required for `LIST`. HoT spells (SPA 100 / `SPA_HEALDOT`) also require the peer not already have `spellId` on Buff/ShortBuff. |
-| `RegisterBuffWatcher({ spellId, scope, classes?, names?, equivIds?, height? })` | Needs buff (missing or duration &lt; 20s) **and** stacks. Optional `height` (&gt; 0): peer `Height` must exceed it. |
+| `RegisterBuffWatcher({ spellId, scope, classes?, names?, equivIds?, height? })` | Needs buff (missing or duration &lt; 20s) **and** stacks **and** `FreeBuffSlots > 0`. Optional `height` (&gt; 0): peer `Height` must exceed it. |
 | `RegisterCureWatcher({ spellId, cureType, scope, classes?, names? })` | `cureType`: `POISON` \| `DISEASE` \| `CURSE` \| `CORRUPTION`. |
 | `DeregisterHealWatcher` / `DeregisterBuffWatcher` / `DeregisterCureWatcher` | Same table fields as register. |
 | `GetWatchList(kind, scope, spellId)` | Union of matching spawn IDs for that triple. |

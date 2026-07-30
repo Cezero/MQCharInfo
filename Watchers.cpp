@@ -228,6 +228,8 @@ bool BuffMatches(const BuffWatcherParams& p, const CharinfoPeer& peer)
 		return false;
 	if (p.height > 0.f && !(peer.height > p.height))
 		return false;
+	if (peer.free_buff_slots <= 0)
+		return false;
 	return BuffNeedsAndStacks(p, peer);
 }
 
