@@ -19,6 +19,7 @@ enum class WatcherScope {
 	InGroup,
 	GrpAgg,
 	All,
+	Pet,
 };
 
 enum class CureType {

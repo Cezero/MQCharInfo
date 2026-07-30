@@ -603,7 +603,7 @@ static void DrawWatchersByKindScope(
 		return;
 
 	using Scope = charinfo::WatcherScope;
-	const Scope scopes[] = { Scope::List, Scope::InGroup, Scope::GrpAgg, Scope::All };
+	const Scope scopes[] = { Scope::List, Scope::InGroup, Scope::GrpAgg, Scope::All, Scope::Pet };
 	for (Scope scope : scopes) {
 		std::vector<const InfoT*> inScope;
 		for (const auto& w : watchers) {

@@ -154,6 +154,8 @@ void RebuildBuffDurationIndexes(CharinfoPeer& peer);
 // Stacks / StacksPet using CharinfoPeer data.
 bool StacksForPeer(const CharinfoPeer& peer, const char* spellNameOrId);
 bool StacksPetForPeer(const CharinfoPeer& peer, const char* spellNameOrId);
+// Like StacksPetForPeer, but ignore stack conflicts with spell IDs in ignoreIds (refresh path).
+bool StacksPetForPeerIgnoring(const CharinfoPeer& peer, int32_t spellId, const std::unordered_set<int32_t>& ignoreIds);
 // Like StacksForPeer, but ignore stack conflicts with spell IDs in ignoreIds (refresh path).
 bool StacksForPeerIgnoring(const CharinfoPeer& peer, int32_t spellId, const std::unordered_set<int32_t>& ignoreIds);
 

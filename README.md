@@ -34,8 +34,8 @@ Register criteria keyed by **signature** (spell + scope + filters). Queries unio
 
 | Function | Description |
 |----------|-------------|
-| `RegisterHealWatcher({ spellId, scope, minHp, maxHp, classes?, names? })` | `scope`: `LIST` \| `INGROUP` \| `GRPAGG` \| `ALL`. `names` required for `LIST`. HoT spells (SPA 100 / `SPA_HEALDOT`) also require the peer not already have `spellId` on Buff/ShortBuff. |
-| `RegisterBuffWatcher({ spellId, scope, classes?, names?, equivIds?, height? })` | Needs buff (missing or duration &lt; 20s) **and** stacks **and** `FreeBuffSlots > 0`. Optional `height` (&gt; 0): peer `Height` must exceed it. |
+| `RegisterHealWatcher({ spellId, scope, minHp, maxHp, classes?, names? })` | `scope`: `LIST` \| `INGROUP` \| `GRPAGG` \| `ALL` \| `PET`. `names` required for `LIST`. HoT spells (SPA 100 / `SPA_HEALDOT`) also require the peer (or pet for `PET`) not already have `spellId`. `PET` matches peer pets (`PetHP` / `PetID`) and `GetWatchList` returns **pet** spawn IDs. |
+| `RegisterBuffWatcher({ spellId, scope, classes?, names?, equivIds?, height? })` | Needs buff (missing or duration &lt; 20s) **and** stacks. For peer scopes also `FreeBuffSlots > 0` and optional `height`. `PET` uses pet buffs / `StacksPet` and returns pet spawn IDs (no owner FreeBuffSlots / height). |
 | `RegisterCureWatcher({ spellId, cureType, scope, classes?, names? })` | `cureType`: `POISON` \| `DISEASE` \| `CURSE` \| `CORRUPTION`. |
 | `DeregisterHealWatcher` / `DeregisterBuffWatcher` / `DeregisterCureWatcher` | Same table fields as register. |
 | `GetWatchList(kind, scope, spellId)` | Union of matching spawn IDs for that triple. |

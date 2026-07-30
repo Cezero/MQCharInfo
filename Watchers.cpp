@@ -165,6 +165,7 @@ bool InScope(WatcherScope scope, const std::string& peerName, const std::vector<
 	case WatcherScope::GrpAgg:
 		return s_groupMembersLower.find(ToLower(peerName)) != s_groupMembersLower.end();
 	case WatcherScope::All:
+	case WatcherScope::Pet:
 		return true;
 	}
 	return false;
@@ -184,6 +185,13 @@ bool HealMatches(const HealWatcherParams& p, const CharinfoPeer& peer)
 		return false;
 	if (!ClassAllowed(p.classes, peer.class_info.short_name))
 		return false;
+	if (p.scope == WatcherScope::Pet) {
+		if (peer.pet_id <= 0)
+			return false;
+		if (p.isHot && HasPetBuffForPeer(peer, p.spellId))
+			return false;
+		return peer.pet_hp >= p.minHp && peer.pet_hp <= p.maxHp;
+	}
 	if (p.isHot && HasBuffForPeer(peer, p.spellId))
 		return false;
 	return peer.pct_hps >= p.minHp && peer.pct_hps <= p.maxHp;
@@ -220,12 +228,46 @@ bool BuffNeedsAndStacks(const BuffWatcherParams& p, const CharinfoPeer& peer)
 	return StacksForPeer(peer, std::to_string(p.spellId).c_str());
 }
 
+bool BuffPetNeedsAndStacks(const BuffWatcherParams& p, const CharinfoPeer& peer)
+{
+	std::unordered_set<int32_t> checkIds;
+	checkIds.insert(p.spellId);
+	for (int32_t id : p.equivIds)
+		checkIds.insert(id);
+
+	bool anyPresent = false;
+	bool needsRefresh = false;
+	bool missingAll = true;
+	for (int32_t id : checkIds) {
+		auto dur = GetPetBuffDurationForPeer(peer, id);
+		if (!dur.has_value())
+			continue;
+		missingAll = false;
+		anyPresent = true;
+		if (*dur < kBuffRefreshMs)
+			needsRefresh = true;
+	}
+
+	const bool needsBuff = missingAll || needsRefresh;
+	if (!needsBuff)
+		return false;
+
+	if (needsRefresh && anyPresent)
+		return StacksPetForPeerIgnoring(peer, p.spellId, checkIds);
+	return StacksPetForPeer(peer, std::to_string(p.spellId).c_str());
+}
+
 bool BuffMatches(const BuffWatcherParams& p, const CharinfoPeer& peer)
 {
 	if (!InScope(p.scope, peer.name, p.names))
 		return false;
 	if (!ClassAllowed(p.classes, peer.class_info.short_name))
 		return false;
+	if (p.scope == WatcherScope::Pet) {
+		if (peer.pet_id <= 0)
+			return false;
+		return BuffPetNeedsAndStacks(p, peer);
+	}
 	if (p.height > 0.f && !(peer.height > p.height))
 		return false;
 	if (peer.free_buff_slots <= 0)
@@ -257,8 +299,9 @@ template <typename WatcherT, typename MatchFn>
 void SetMatch(WatcherT& w, const std::string& nameLower, const CharinfoPeer& peer, MatchFn matchFn)
 {
 	const bool match = matchFn(w.params, peer);
-	if (match && peer.id > 0)
-		w.matches.byName[nameLower] = peer.id;
+	const int32_t spawnId = (w.params.scope == WatcherScope::Pet) ? peer.pet_id : peer.id;
+	if (match && spawnId > 0)
+		w.matches.byName[nameLower] = spawnId;
 	else
 		w.matches.byName.erase(nameLower);
 }
@@ -328,7 +371,7 @@ void RebuildInterestSet()
 		} else if (w.params.scope == WatcherScope::InGroup || w.params.scope == WatcherScope::GrpAgg) {
 			anyInGroup = true;
 			noteClasses(w.params.classes);
-		} else if (w.params.scope == WatcherScope::All) {
+		} else if (w.params.scope == WatcherScope::All || w.params.scope == WatcherScope::Pet) {
 			anyAll = true;
 			noteClasses(w.params.classes);
 		}
@@ -340,7 +383,7 @@ void RebuildInterestSet()
 		} else if (w.params.scope == WatcherScope::InGroup || w.params.scope == WatcherScope::GrpAgg) {
 			anyInGroup = true;
 			noteClasses(w.params.classes);
-		} else if (w.params.scope == WatcherScope::All) {
+		} else if (w.params.scope == WatcherScope::All || w.params.scope == WatcherScope::Pet) {
 			anyAll = true;
 			noteClasses(w.params.classes);
 		}
@@ -382,9 +425,9 @@ void RebuildInterestSet()
 bool HasAllWatcher()
 {
 	for (const auto& w : s_heal)
-		if (w.params.scope == WatcherScope::All) return true;
+		if (w.params.scope == WatcherScope::All || w.params.scope == WatcherScope::Pet) return true;
 	for (const auto& w : s_buff)
-		if (w.params.scope == WatcherScope::All) return true;
+		if (w.params.scope == WatcherScope::All || w.params.scope == WatcherScope::Pet) return true;
 	for (const auto& w : s_cure)
 		if (w.params.scope == WatcherScope::All) return true;
 	return false;
@@ -395,7 +438,7 @@ bool PeerInterestingForAll(const CharinfoPeer& peer)
 	bool open = false;
 	std::unordered_set<std::string> classes;
 	auto note = [&](WatcherScope scope, const std::vector<std::string>& c) {
-		if (scope != WatcherScope::All) return;
+		if (scope != WatcherScope::All && scope != WatcherScope::Pet) return;
 		if (c.empty()) { open = true; return; }
 		for (const auto& x : c) classes.insert(x);
 	};
@@ -472,6 +515,7 @@ bool ParseWatcherScope(const std::string& s, WatcherScope* out)
 	if (u == "INGROUP") { *out = WatcherScope::InGroup; return true; }
 	if (u == "GRPAGG") { *out = WatcherScope::GrpAgg; return true; }
 	if (u == "ALL") { *out = WatcherScope::All; return true; }
+	if (u == "PET") { *out = WatcherScope::Pet; return true; }
 	return false;
 }
 
@@ -503,6 +547,7 @@ const char* WatcherScopeToString(WatcherScope s)
 	case WatcherScope::InGroup: return "INGROUP";
 	case WatcherScope::GrpAgg: return "GRPAGG";
 	case WatcherScope::All: return "ALL";
+	case WatcherScope::Pet: return "PET";
 	}
 	return "";
 }
@@ -600,6 +645,8 @@ bool RegisterCureWatcher(const CureWatcherParams& params)
 	CureWatcherParams p = params;
 	if (p.spellId <= 0)
 		return false;
+	if (p.scope == WatcherScope::Pet)
+		return false; // PET scope is HEAL/BUFF only
 	NormalizeClassList(p.classes);
 	NormalizeNameList(p.names);
 	if (p.scope == WatcherScope::List && p.names.empty())
