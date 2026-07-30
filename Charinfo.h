@@ -10,12 +10,15 @@
 namespace charinfo {
 
 // Version constant; bump when making breaking or notable changes.
-constexpr float CHARINFO_VERSION = 1.5f;
+constexpr float CHARINFO_VERSION = 2.0f;
 
 // In-memory peer state keyed by sender (character) name.
 using PeerMap = std::unordered_map<std::string, std::shared_ptr<CharinfoPeer>>;
 
 PeerMap& GetPeers();
+
+// Recompute Zone.Distance for all peers from local position (nil when not same zone/instance).
+void RefreshAllPeerZoneDistances();
 
 // Build current character state into a CharinfoPublish. Returns false if not in game.
 bool BuildPublishPayload(mq::proto::charinfo::CharinfoPublish* out);

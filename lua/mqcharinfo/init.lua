@@ -68,6 +68,7 @@
 ---@field Name string
 ---@field ID number
 ---@field Level number
+---@field Height number
 ---@field PctHPs number
 ---@field PctMana number
 ---@field TargetHP number
@@ -110,12 +111,26 @@
 ---@field Lua CharinfoPeerLua|nil
 ---@field Stacks fun(self: CharinfoPeer, spell: string|number): boolean
 ---@field StacksPet fun(self: CharinfoPeer, spell: string|number): boolean
+---@field HasBuff fun(self: CharinfoPeer, spell: string|number): boolean
+---@field GetBuffDuration fun(self: CharinfoPeer, spell: string|number): number|nil
+---@field HasPetBuff fun(self: CharinfoPeer, spell: string|number): boolean
+---@field GetPetBuffDuration fun(self: CharinfoPeer, spell: string|number): number|nil
 
 ---@class CharinfoModule
 --- Module is also callable: charinfo(name) returns the same as charinfo.GetInfo(name).
 ---@field GetInfo fun(name: string): CharinfoPeer|nil
 ---@field GetPeers fun(): string[]
 ---@field GetPeerCnt fun(): number
+---@field GetInjuredPeers fun(): string[]
+---@field RegisterHealWatcher fun(params: table): boolean
+---@field DeregisterHealWatcher fun(params: table): boolean
+---@field RegisterBuffWatcher fun(params: table): boolean
+---@field DeregisterBuffWatcher fun(params: table): boolean
+---@field RegisterCureWatcher fun(params: table): boolean
+---@field DeregisterCureWatcher fun(params: table): boolean
+---@field GetWatchList fun(kind: string, scope: string, spellId: number): number[]
+---@field GetWatchCount fun(kind: string, scope: string, spellId: number): number
+---@field ClearWatchers fun(kind?: string)
 
 local native = require("plugin.charinfo")
 
@@ -124,6 +139,16 @@ local M = {
 	GetInfo = native.GetInfo,
 	GetPeers = native.GetPeers,
 	GetPeerCnt = native.GetPeerCnt,
+	GetInjuredPeers = native.GetInjuredPeers,
+	RegisterHealWatcher = native.RegisterHealWatcher,
+	DeregisterHealWatcher = native.DeregisterHealWatcher,
+	RegisterBuffWatcher = native.RegisterBuffWatcher,
+	DeregisterBuffWatcher = native.DeregisterBuffWatcher,
+	RegisterCureWatcher = native.RegisterCureWatcher,
+	DeregisterCureWatcher = native.DeregisterCureWatcher,
+	GetWatchList = native.GetWatchList,
+	GetWatchCount = native.GetWatchCount,
+	ClearWatchers = native.ClearWatchers,
 }
 
 setmetatable(M, {

@@ -18,21 +18,39 @@ You can instead use **`require("mqcharinfo")`** for the same API with EmmyLua an
 
 ---
 
-## API (read-only)
+## API (read-only peers + watchers)
 
 | Function | Description |
 |----------|-------------|
 | `charinfo.GetInfo(name)` | Returns the peer table for character `name`, or `nil` if not found. |
 | `charinfo.GetPeers()` | Returns a sorted array of peer character names. |
 | `charinfo.GetPeerCnt()` | Returns the number of peers. |
+| `charinfo.GetInjuredPeers()` | Returns a sorted array of peer names with `PctHPs < 100`. |
 | `charinfo(name)` | Same as `GetInfo(name)` (module is callable). |
 
-**Stacks / StacksPet** (on the table returned by `GetInfo(name)` and `charinfo(name)`):
+### Watchers (heal / buff / cure)
 
-These are methods and must be called with a colon: use `peer:Stacks(spell)` and `peer:StacksPet(spell)`, not `peer.Stacks(spell)`.
+Register criteria keyed by **signature** (spell + scope + filters). Queries union all watchers for `(kind, scope, spellId)` and return **spawn IDs** (self never included; same-zone via `Zone.ShortName` match).
 
-- `peer:Stacks(spell)` — `true` if the given spell (name or ID string) would stack with all of this peer’s long and short buffs. Accepts a string or number (spell ID).
+| Function | Description |
+|----------|-------------|
+| `RegisterHealWatcher({ spellId, scope, minHp, maxHp, classes?, names? })` | `scope`: `LIST` \| `INGROUP` \| `GRPAGG` \| `ALL` \| `PET`. `names` required for `LIST`. HoT spells (SPA 100 / `SPA_HEALDOT`) also require the peer (or pet for `PET`) not already have `spellId`. `PET` matches peer pets (`PetHP` / `PetID`) and `GetWatchList` returns **pet** spawn IDs. |
+| `RegisterBuffWatcher({ spellId, scope, classes?, names?, equivIds?, height? })` | Needs buff (missing or duration &lt; 20s) **and** stacks. For peer scopes also `FreeBuffSlots > 0` and optional `height`. `PET` uses pet buffs / `StacksPet` and returns pet spawn IDs (no owner FreeBuffSlots / height). |
+| `RegisterCureWatcher({ spellId, cureType, scope, classes?, names? })` | `cureType`: `POISON` \| `DISEASE` \| `CURSE` \| `CORRUPTION`. |
+| `DeregisterHealWatcher` / `DeregisterBuffWatcher` / `DeregisterCureWatcher` | Same table fields as register. |
+| `GetWatchList(kind, scope, spellId)` | Union of matching spawn IDs for that triple. |
+| `GetWatchCount(kind, scope, spellId)` | Size of that union (use for `GRPAGG`). |
+| `ClearWatchers()` / `ClearWatchers(kind)` | Remove all, or only `HEAL` / `BUFF` / `CURE`. |
+
+**Stacks / StacksPet / HasBuff / GetBuffDuration** (on the table returned by `GetInfo(name)` and `charinfo(name)`):
+
+These are methods and must be called with a colon: use `peer:Stacks(spell)`, not `peer.Stacks(spell)`.
+
+- `peer:Stacks(spell)` — `true` if the given spell (name or ID) would stack with all of this peer’s long and short buffs. Accepts a string or number (spell ID).
 - `peer:StacksPet(spell)` — same, but for the peer’s pet buffs.
+- `peer:HasBuff(spell)` — `true` if the peer has this spell ID on Buff or ShortBuff (O(1) index; no Lua Buff table copy).
+- `peer:GetBuffDuration(spell)` — remaining duration ms for that buff, or `nil` if absent.
+- `peer:HasPetBuff(spell)` / `peer:GetPetBuffDuration(spell)` — same for pet buffs.
 
 ---
 
@@ -47,6 +65,7 @@ Each peer is a table with the following keys. All data is read-only and comes fr
 | `Name` | string | Character name. |
 | `ID` | number | Spawn ID. |
 | `Level` | number | Level. |
+| `Height` | number | Avatar height (same as `Spawn.Height`). |
 | `PctHPs` | number | HP percent (0–100). |
 | `PctMana` | number | Mana percent (0–100). |
 | `TargetHP` | number | Current target’s HP percent (0–100). |

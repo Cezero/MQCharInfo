@@ -10,12 +10,114 @@
 #include <eqlib/game/EQData.h>
 #include <eqlib/game/Spells.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 namespace charinfo {
+
+static std::unordered_set<std::string> s_injured;
+
+void RebuildBuffDurationIndexes(CharinfoPeer& peer)
+{
+	peer.buff_duration_by_id.clear();
+	peer.pet_buff_duration_by_id.clear();
+	for (const auto& entry : peer.buff) {
+		if (entry.spell.id <= 0) continue;
+		peer.buff_duration_by_id[entry.spell.id] = entry.duration;
+	}
+	for (const auto& entry : peer.short_buff) {
+		if (entry.spell.id <= 0) continue;
+		// Buff wins on ID collision (matches Lua PeerHasBuff / PeerGetBuffDuration order).
+		if (peer.buff_duration_by_id.find(entry.spell.id) == peer.buff_duration_by_id.end())
+			peer.buff_duration_by_id[entry.spell.id] = entry.duration;
+	}
+	for (const auto& entry : peer.pet_buff) {
+		if (entry.spell.id <= 0) continue;
+		peer.pet_buff_duration_by_id[entry.spell.id] = entry.duration;
+	}
+}
+
+static int32_t ResolveSpellId(const char* spellNameOrId)
+{
+	if (!spellNameOrId || !spellNameOrId[0])
+		return 0;
+	EQ_Spell* spell = GetSpellByName(spellNameOrId);
+	return spell ? static_cast<int32_t>(spell->ID) : 0;
+}
+
+void SyncInjuredPeer(const std::string& name, int32_t pctHps)
+{
+	if (name.empty()) return;
+	if (pctHps < 100)
+		s_injured.insert(name);
+	else
+		s_injured.erase(name);
+}
+
+void RemoveInjuredPeer(const std::string& name)
+{
+	if (!name.empty())
+		s_injured.erase(name);
+}
+
+std::vector<std::string> GetInjuredPeerNames()
+{
+	std::vector<std::string> names(s_injured.begin(), s_injured.end());
+	std::sort(names.begin(), names.end());
+	return names;
+}
+
+bool HasBuffForPeer(const CharinfoPeer& peer, int32_t spellId)
+{
+	if (spellId <= 0) return false;
+	return peer.buff_duration_by_id.find(spellId) != peer.buff_duration_by_id.end();
+}
+
+bool HasBuffForPeer(const CharinfoPeer& peer, const char* spellNameOrId)
+{
+	return HasBuffForPeer(peer, ResolveSpellId(spellNameOrId));
+}
+
+std::optional<int32_t> GetBuffDurationForPeer(const CharinfoPeer& peer, int32_t spellId)
+{
+	if (spellId <= 0) return std::nullopt;
+	auto it = peer.buff_duration_by_id.find(spellId);
+	if (it == peer.buff_duration_by_id.end()) return std::nullopt;
+	return it->second;
+}
+
+std::optional<int32_t> GetBuffDurationForPeer(const CharinfoPeer& peer, const char* spellNameOrId)
+{
+	return GetBuffDurationForPeer(peer, ResolveSpellId(spellNameOrId));
+}
+
+bool HasPetBuffForPeer(const CharinfoPeer& peer, int32_t spellId)
+{
+	if (spellId <= 0) return false;
+	return peer.pet_buff_duration_by_id.find(spellId) != peer.pet_buff_duration_by_id.end();
+}
+
+bool HasPetBuffForPeer(const CharinfoPeer& peer, const char* spellNameOrId)
+{
+	return HasPetBuffForPeer(peer, ResolveSpellId(spellNameOrId));
+}
+
+std::optional<int32_t> GetPetBuffDurationForPeer(const CharinfoPeer& peer, int32_t spellId)
+{
+	if (spellId <= 0) return std::nullopt;
+	auto it = peer.pet_buff_duration_by_id.find(spellId);
+	if (it == peer.pet_buff_duration_by_id.end()) return std::nullopt;
+	return it->second;
+}
+
+std::optional<int32_t> GetPetBuffDurationForPeer(const CharinfoPeer& peer, const char* spellNameOrId)
+{
+	return GetPetBuffDurationForPeer(peer, ResolveSpellId(spellNameOrId));
+}
 
 // State bits (match NetBots eStates for client-side State[] conversion).
 namespace StateBits {
@@ -153,6 +255,16 @@ static void SetZoneDistanceFromLocal(PeerZoneInfo& zone)
 	zone.distance = static_cast<double>(std::sqrtf(dX * dX + dY * dY + dZ * dZ));
 }
 
+void RefreshAllPeerZoneDistances()
+{
+	for (auto& entry : s_peers) {
+		if (!entry.second)
+			continue;
+		entry.second->zone.distance = -1.0;
+		SetZoneDistanceFromLocal(entry.second->zone);
+	}
+}
+
 CharinfoPeer FromPublish(const mq::proto::charinfo::CharinfoPublish& pub)
 {
 	CharinfoPeer p;
@@ -188,6 +300,7 @@ CharinfoPeer FromPublish(const mq::proto::charinfo::CharinfoPublish& pub)
 	p.casting_spell_id = pub.casting_spell_id();
 	p.combat_state = pub.combat_state();
 	p.version = pub.version();
+	p.height = pub.height();
 
 	p.class_info.name = pub.class_info().name();
 	p.class_info.short_name = pub.class_info().short_name();
@@ -328,6 +441,7 @@ CharinfoPeer FromPublish(const mq::proto::charinfo::CharinfoPublish& pub)
 	} else {
 		p.has_lua = false;
 	}
+	RebuildBuffDurationIndexes(p);
 	return p;
 }
 
@@ -363,6 +477,7 @@ bool BuildPublishPayload(mq::proto::charinfo::CharinfoPublish* out)
 	out->set_name(pLocalPlayer->DisplayedName);
 	out->set_id(pLocalPlayer->SpawnID);
 	out->set_level(pLocalPlayer->Level);
+	out->set_height(pLocalPlayer->AvatarHeight);
 
 	int classId = pLocalPlayer->GetClass();
 	auto* ci = out->mutable_class_info();
@@ -386,7 +501,7 @@ bool BuildPublishPayload(mq::proto::charinfo::CharinfoPublish* out)
 	}
 
 	auto* zi = out->mutable_zone();
-	zi->set_id(pZoneInfo->ZoneID);
+	zi->set_id(pLocalPC ? static_cast<int32_t>(pLocalPC->zoneId) : pZoneInfo->ZoneID);
 	if (pZoneInfo->ShortName[0])
 		zi->set_short_name(pZoneInfo->ShortName);
 	if (pZoneInfo->LongName[0])
@@ -789,6 +904,7 @@ bool BuildUpdatePayload(const mq::proto::charinfo::CharinfoPublish& current,
 		auto* list = u->mutable_int32_list(); for (int i = 0; i < current.gem_size(); i++) list->add_value(current.gem(i)); any = true;
 	}
 	ADD_SCALAR_F(version, Id::FIELD_version);
+	ADD_SCALAR_F(height, Id::FIELD_height);
 	if (current.has_experience() || previous.has_experience()) {
 		if (current.experience().SerializeAsString() != previous.experience().SerializeAsString()) {
 			auto* u = out->add_updates(); u->set_field_id(Id::FIELD_experience); *u->mutable_experience() = current.experience(); any = true;
@@ -914,6 +1030,7 @@ bool ApplyFieldUpdate(const mq::proto::charinfo::FieldUpdate& update,
 		}
 		break;
 	case Id::FIELD_version: if (update.has_f()) peer->set_version(update.f()); break;
+	case Id::FIELD_height: if (update.has_f()) peer->set_height(update.f()); break;
 	case Id::FIELD_experience: if (update.has_experience()) *peer->mutable_experience() = update.experience(); break;
 	case Id::FIELD_make_camp: if (update.has_make_camp()) *peer->mutable_make_camp() = update.make_camp(); break;
 	case Id::FIELD_macro: if (update.has_macro()) *peer->mutable_macro() = update.macro(); break;
@@ -933,6 +1050,7 @@ bool ApplyFieldUpdate(const mq::proto::charinfo::FieldUpdate& update,
 bool ApplyFieldUpdate(const mq::proto::charinfo::FieldUpdate& update, CharinfoPeer* peer)
 {
 	using Id = mq::proto::charinfo::CharinfoFieldId;
+	bool buffIndexDirty = false;
 	switch (update.field_id()) {
 	case Id::FIELD_sender: if (update.has_str()) peer->name = update.str(); break;
 	case Id::FIELD_name: if (update.has_str()) peer->name = update.str(); break;
@@ -982,6 +1100,7 @@ bool ApplyFieldUpdate(const mq::proto::charinfo::FieldUpdate& update, CharinfoPe
 				e.duration = -1;
 				peer->buff.push_back(std::move(e));
 			}
+			buffIndexDirty = true;
 		}
 		break;
 	case Id::FIELD_buff_durations:
@@ -989,6 +1108,7 @@ bool ApplyFieldUpdate(const mq::proto::charinfo::FieldUpdate& update, CharinfoPe
 			const auto& list = update.int32_list();
 			for (int i = 0; i < list.value_size() && i < static_cast<int>(peer->buff.size()); i++)
 				peer->buff[static_cast<size_t>(i)].duration = list.value(i);
+			buffIndexDirty = true;
 		}
 		break;
 	case Id::FIELD_short_buff_spells:
@@ -1005,6 +1125,7 @@ bool ApplyFieldUpdate(const mq::proto::charinfo::FieldUpdate& update, CharinfoPe
 				e.duration = -1;
 				peer->short_buff.push_back(std::move(e));
 			}
+			buffIndexDirty = true;
 		}
 		break;
 	case Id::FIELD_short_buff_durations:
@@ -1012,6 +1133,7 @@ bool ApplyFieldUpdate(const mq::proto::charinfo::FieldUpdate& update, CharinfoPe
 			const auto& list = update.int32_list();
 			for (int i = 0; i < list.value_size() && i < static_cast<int>(peer->short_buff.size()); i++)
 				peer->short_buff[static_cast<size_t>(i)].duration = list.value(i);
+			buffIndexDirty = true;
 		}
 		break;
 	case Id::FIELD_pet_buff_spells:
@@ -1028,6 +1150,7 @@ bool ApplyFieldUpdate(const mq::proto::charinfo::FieldUpdate& update, CharinfoPe
 				e.duration = -1;
 				peer->pet_buff.push_back(std::move(e));
 			}
+			buffIndexDirty = true;
 		}
 		break;
 	case Id::FIELD_pet_buff_durations:
@@ -1035,6 +1158,7 @@ bool ApplyFieldUpdate(const mq::proto::charinfo::FieldUpdate& update, CharinfoPe
 			const auto& list = update.int32_list();
 			for (int i = 0; i < list.value_size() && i < static_cast<int>(peer->pet_buff.size()); i++)
 				peer->pet_buff[static_cast<size_t>(i)].duration = list.value(i);
+			buffIndexDirty = true;
 		}
 		break;
 	case Id::FIELD_free_buff_slots: if (update.has_i32()) peer->free_buff_slots = update.i32(); break;
@@ -1089,6 +1213,7 @@ bool ApplyFieldUpdate(const mq::proto::charinfo::FieldUpdate& update, CharinfoPe
 		}
 		break;
 	case Id::FIELD_version: if (update.has_f()) peer->version = update.f(); break;
+	case Id::FIELD_height: if (update.has_f()) peer->height = update.f(); break;
 	case Id::FIELD_experience:
 		if (update.has_experience()) {
 			PeerExperienceInfo ex;
@@ -1153,6 +1278,8 @@ bool ApplyFieldUpdate(const mq::proto::charinfo::FieldUpdate& update, CharinfoPe
 		break;
 	default: return false;
 	}
+	if (buffIndexDirty)
+		RebuildBuffDurationIndexes(*peer);
 	return true;
 }
 
@@ -1183,6 +1310,39 @@ bool StacksForPeer(const CharinfoPeer& peer, const char* spellNameOrId)
 	return true;
 }
 
+bool StacksForPeerIgnoring(const CharinfoPeer& peer, int32_t spellId, const std::unordered_set<int32_t>& ignoreIds)
+{
+	if (spellId <= 0)
+		return false;
+	EQ_Spell* testSpell = GetSpellByID(spellId);
+	if (!testSpell)
+		return false;
+
+	auto shouldIgnore = [&](int32_t id) {
+		return ignoreIds.find(id) != ignoreIds.end();
+	};
+
+	for (const auto& entry : peer.buff) {
+		if (entry.spell.id <= 0) continue;
+		if (shouldIgnore(entry.spell.id)) continue;
+		EQ_Spell* buffSpell = GetSpellByID(entry.spell.id);
+		if (!buffSpell) continue;
+		if (buffSpell == testSpell || !WillStackWith(testSpell, buffSpell))
+			return false;
+	}
+	for (const auto& entry : peer.short_buff) {
+		if (entry.spell.id <= 0) continue;
+		if (shouldIgnore(entry.spell.id)) continue;
+		EQ_Spell* buffSpell = GetSpellByID(entry.spell.id);
+		if (!buffSpell) continue;
+		if (!IsBardSong(buffSpell) && !(IsSPAEffect(testSpell, SPA_CHANGE_FORM) && !testSpell->DurationWindow)) {
+			if (buffSpell == testSpell || !WillStackWith(testSpell, buffSpell))
+				return false;
+		}
+	}
+	return true;
+}
+
 bool StacksPetForPeer(const CharinfoPeer& peer, const char* spellNameOrId)
 {
 	if (!spellNameOrId || !spellNameOrId[0])
@@ -1193,6 +1353,29 @@ bool StacksPetForPeer(const CharinfoPeer& peer, const char* spellNameOrId)
 
 	for (const auto& entry : peer.pet_buff) {
 		if (entry.spell.id <= 0) continue;
+		EQ_Spell* buffSpell = GetSpellByID(entry.spell.id);
+		if (!buffSpell) continue;
+		if (buffSpell == testSpell || !WillStackWith(testSpell, buffSpell))
+			return false;
+	}
+	return true;
+}
+
+bool StacksPetForPeerIgnoring(const CharinfoPeer& peer, int32_t spellId, const std::unordered_set<int32_t>& ignoreIds)
+{
+	if (spellId <= 0)
+		return false;
+	EQ_Spell* testSpell = GetSpellByID(spellId);
+	if (!testSpell)
+		return false;
+
+	auto shouldIgnore = [&](int32_t id) {
+		return ignoreIds.find(id) != ignoreIds.end();
+	};
+
+	for (const auto& entry : peer.pet_buff) {
+		if (entry.spell.id <= 0) continue;
+		if (shouldIgnore(entry.spell.id)) continue;
 		EQ_Spell* buffSpell = GetSpellByID(entry.spell.id);
 		if (!buffSpell) continue;
 		if (buffSpell == testSpell || !WillStackWith(testSpell, buffSpell))

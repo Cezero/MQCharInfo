@@ -61,6 +61,7 @@ enum CharinfoFieldId {
   FIELD_macro = 46;
   FIELD_free_inventory = 47;
   FIELD_lua = 48;
+  FIELD_height = 49;
 }
 
 message SpellInfo {
@@ -196,6 +197,8 @@ message CharinfoPublish {
   repeated int32 free_inventory = 47;
   // Lua runtime info
   LuaInfo lua = 48;
+  // Avatar height (matches Spawn.Height / AvatarHeight)
+  float height = 49;
 }
 
 message CharinfoRemove {

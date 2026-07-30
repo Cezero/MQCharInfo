@@ -3,8 +3,10 @@
  * NetBots-style peer data via post office; require("plugin.charinfo") for GetPeers.
  */
 
-#include "mq/Plugin.h"
+#include "Watchers.h"
 #include "Charinfo.h"
+
+#include "mq/Plugin.h"
 #include "CharinfoPanel.h"
 #include "charinfo.pb.h"
 
@@ -44,7 +46,9 @@ static void HandleMessage(const std::shared_ptr<postoffice::Message>& message)
 		const std::string& sender = msg.publish().sender();
 		if (!sender.empty()) {
 			charinfo::CharinfoPeer peer = charinfo::FromPublish(msg.publish());
+			charinfo::SyncInjuredPeer(sender, peer.pct_hps);
 			charinfo::GetPeers()[sender] = std::make_shared<charinfo::CharinfoPeer>(std::move(peer));
+			charinfo::SyncWatchersForPeer(sender, *charinfo::GetPeers()[sender]);
 		}
 		return;
 	}
@@ -59,6 +63,8 @@ static void HandleMessage(const std::shared_ptr<postoffice::Message>& message)
 			return;
 		for (int i = 0; i < update.updates_size(); i++)
 			charinfo::ApplyFieldUpdate(update.updates(i), it->second.get());
+		charinfo::SyncInjuredPeer(sender, it->second->pct_hps);
+		charinfo::SyncWatchersForPeer(sender, *it->second);
 		return;
 	}
 
@@ -70,6 +76,8 @@ static void HandleMessage(const std::shared_ptr<postoffice::Message>& message)
 				it->second->set_invalidated(true);
 				charinfo::GetPeers().erase(it);
 			}
+			charinfo::RemoveInjuredPeer(sender);
+			charinfo::RemoveWatchersForPeer(sender);
 		}
 		return;
 	}
@@ -186,6 +194,8 @@ PLUGIN_API void SetGameState(int GameState)
 PLUGIN_API void OnZoned()
 {
 	s_justZoned = true;
+	charinfo::RefreshAllPeerZoneDistances();
+	charinfo::ResyncAllWatchers();
 }
 
 PLUGIN_API void OnPulse()
@@ -206,6 +216,9 @@ PLUGIN_API void OnPulse()
 		return;
 
 	s_nextPublish = now + s_publishInterval;
+
+	charinfo::RefreshAllPeerZoneDistances();
+	charinfo::RefreshGroupRosterAndWatchers();
 
 	mq::proto::charinfo::CharinfoPublish payload;
 	if (!charinfo::BuildPublishPayload(&payload))

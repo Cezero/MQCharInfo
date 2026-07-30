@@ -124,6 +124,7 @@
     <ClCompile Include="CharinfoPanel.cpp" />
     <ClCompile Include="LuaModule.cpp" />
     <ClCompile Include="MQCharinfo.cpp" />
+    <ClCompile Include="Watchers.cpp" />
     <ClCompile Include="charinfo.pb.cc">
       <DependentUpon>charinfo.proto</DependentUpon>
       <DisableSpecificWarnings>4267</DisableSpecificWarnings>
@@ -133,6 +134,7 @@
     <ClInclude Include="CharInfoPeer.h" />
     <ClInclude Include="Charinfo.h" />
     <ClInclude Include="CharinfoPanel.h" />
+    <ClInclude Include="Watchers.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="charinfo.pb.h">
       <DependentUpon>charinfo.proto</DependentUpon>

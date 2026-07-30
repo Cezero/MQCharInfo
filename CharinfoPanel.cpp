@@ -1,12 +1,15 @@
 /*
  * ImGui settings panel for MQCharinfo: plugins/Charinfo.
- * Read-only peer list and Key/Value data (matches botgui.lua Peers tab).
+ * Tabs: Peers (collapsible peer list) and Watches (configured HEAL/BUFF/CURE watchers).
  */
 
 #include "CharinfoPanel.h"
 #include "Charinfo.h"
 #include "CharinfoPeer.h"
+#include "Watchers.h"
 #include "mq/Plugin.h"
+
+#include <eqlib/game/Spells.h>
 
 #include <imgui.h>
 
@@ -38,6 +41,12 @@ static void DrawPeerData(const charinfo::CharinfoPeer& peer)
 	ImGui::Text("Level");
 	ImGui::TableSetColumnIndex(1);
 	ImGui::Text("%d", peer.level);
+
+	ImGui::TableNextRow();
+	ImGui::TableSetColumnIndex(0);
+	ImGui::Text("Height");
+	ImGui::TableSetColumnIndex(1);
+	ImGui::Text("%.3f", peer.height);
 
 	ImGui::TableNextRow();
 	ImGui::TableSetColumnIndex(0);
@@ -493,15 +502,165 @@ static void DrawPeerData(const charinfo::CharinfoPeer& peer)
 	}
 }
 
-} // namespace
+static std::string JoinStrings(const std::vector<std::string>& items)
+{
+	if (items.empty())
+		return "(any)";
+	std::string out;
+	for (size_t i = 0; i < items.size(); ++i) {
+		if (i) out += ", ";
+		out += items[i];
+	}
+	return out;
+}
 
-void DrawCharinfoPanel()
+static std::string JoinInts(const std::vector<int32_t>& items)
+{
+	if (items.empty())
+		return "(none)";
+	std::string out;
+	for (size_t i = 0; i < items.size(); ++i) {
+		if (i) out += ", ";
+		out += std::to_string(items[i]);
+	}
+	return out;
+}
+
+static std::string SpellLabel(int32_t spellId)
+{
+	if (spellId <= 0)
+		return "Spell ?";
+	EQ_Spell* sp = GetSpellByID(spellId);
+	if (sp && sp->Name[0])
+		return std::string("Spell ") + std::to_string(spellId) + " (" + sp->Name + ")";
+	return std::string("Spell ") + std::to_string(spellId);
+}
+
+static void DrawHealCriteria(const charinfo::HealWatcherParams& p)
+{
+	ImGui::Text("minHp=%d  maxHp=%d", p.minHp, p.maxHp);
+	if (p.isHot)
+		ImGui::Text("HoT (SPA 100): skip if spellId on Buff/ShortBuff");
+	ImGui::Text("classes: %s", JoinStrings(p.classes).c_str());
+	if (p.scope == charinfo::WatcherScope::List)
+		ImGui::Text("names: %s", JoinStrings(p.names).c_str());
+}
+
+static void DrawBuffCriteria(const charinfo::BuffWatcherParams& p)
+{
+	ImGui::Text("classes: %s", JoinStrings(p.classes).c_str());
+	ImGui::Text("equivIds: %s", JoinInts(p.equivIds).c_str());
+	if (p.height > 0.f)
+		ImGui::Text("height > %.3f", p.height);
+	if (p.scope == charinfo::WatcherScope::List)
+		ImGui::Text("names: %s", JoinStrings(p.names).c_str());
+}
+
+static void DrawCureCriteria(const charinfo::CureWatcherParams& p)
+{
+	ImGui::Text("cureType: %s", charinfo::CureTypeToString(p.cureType));
+	ImGui::Text("classes: %s", JoinStrings(p.classes).c_str());
+	if (p.scope == charinfo::WatcherScope::List)
+		ImGui::Text("names: %s", JoinStrings(p.names).c_str());
+}
+
+static void DrawWatchListPeers(charinfo::WatcherKind kind, charinfo::WatcherScope scope, int32_t spellId)
+{
+	const auto ids = charinfo::GetWatchList(kind, scope, spellId);
+	if (ids.empty()) {
+		ImGui::TextDisabled("GetWatchList: (empty)");
+		return;
+	}
+	ImGui::Text("GetWatchList (%zu spawn IDs):", ids.size());
+	const auto& peers = charinfo::GetPeers();
+	for (int32_t id : ids) {
+		std::string name;
+		for (const auto& kv : peers) {
+			if (kv.second && kv.second->id == id) {
+				name = kv.first;
+				break;
+			}
+		}
+		if (!name.empty())
+			ImGui::BulletText("%s  (ID %d)", name.c_str(), id);
+		else
+			ImGui::BulletText("ID %d", id);
+	}
+}
+
+template <typename InfoT, typename DrawCriteriaFn>
+static void DrawWatchersByKindScope(
+	charinfo::WatcherKind kind,
+	const char* kindLabel,
+	const std::vector<InfoT>& watchers,
+	DrawCriteriaFn drawCriteria)
+{
+	if (watchers.empty())
+		return;
+
+	ImGui::SetNextItemOpen(false, ImGuiCond_FirstUseEver);
+	if (!ImGui::TreeNodeEx(kindLabel, ImGuiTreeNodeFlags_SpanFullWidth))
+		return;
+
+	using Scope = charinfo::WatcherScope;
+	const Scope scopes[] = { Scope::List, Scope::InGroup, Scope::GrpAgg, Scope::All, Scope::Pet };
+	for (Scope scope : scopes) {
+		std::vector<const InfoT*> inScope;
+		for (const auto& w : watchers) {
+			if (w.params.scope == scope)
+				inScope.push_back(&w);
+		}
+		if (inScope.empty())
+			continue;
+
+		const char* scopeLabel = charinfo::WatcherScopeToString(scope);
+		ImGui::SetNextItemOpen(false, ImGuiCond_FirstUseEver);
+		if (!ImGui::TreeNodeEx(scopeLabel, ImGuiTreeNodeFlags_SpanFullWidth))
+			continue;
+
+		std::vector<int32_t> spellIds;
+		for (const auto* w : inScope) {
+			if (std::find(spellIds.begin(), spellIds.end(), w->params.spellId) == spellIds.end())
+				spellIds.push_back(w->params.spellId);
+		}
+		std::sort(spellIds.begin(), spellIds.end());
+
+		for (int32_t spellId : spellIds) {
+			std::string spellNode = SpellLabel(spellId);
+			ImGui::SetNextItemOpen(false, ImGuiCond_FirstUseEver);
+			if (!ImGui::TreeNodeEx(spellNode.c_str(), ImGuiTreeNodeFlags_SpanFullWidth))
+				continue;
+
+			ImGui::Text("Configured criteria:");
+			int critIdx = 0;
+			for (const auto* w : inScope) {
+				if (w->params.spellId != spellId)
+					continue;
+				++critIdx;
+				ImGui::Separator();
+				ImGui::Text("Watcher #%d", critIdx);
+				drawCriteria(w->params);
+			}
+			ImGui::Separator();
+			DrawWatchListPeers(kind, scope, spellId);
+
+			ImGui::TreePop();
+		}
+		ImGui::TreePop();
+	}
+	ImGui::TreePop();
+}
+
+static void DrawPeersTab()
 {
 	std::vector<std::string> names;
 	const PeerMap& peers = charinfo::GetPeers();
 	names.reserve(peers.size());
 	for (const auto& p : peers)
 		names.push_back(p.first);
+
+	ImGui::Text("Peer count: %zu", names.size());
+	ImGui::Separator();
 
 	if (names.empty()) {
 		ImGui::Text("No peers (no character data received yet).");
@@ -514,16 +673,13 @@ void DrawCharinfoPanel()
 		| ImGuiTableFlags_BordersV | ImGuiTableFlags_Resizable | ImGuiTableFlags_SizingStretchSame;
 
 	for (const std::string& name : names) {
-		const PeerMap& peers = charinfo::GetPeers();
 		auto it = peers.find(name);
 		if (it == peers.end())
 			continue;
 		const std::shared_ptr<charinfo::CharinfoPeer>& peerPtr = it->second;
-		if (!peerPtr)
+		if (!peerPtr || peerPtr->invalidated())
 			continue;
-		if (peerPtr->invalidated())
-			continue;
-		ImGui::SetNextItemOpen(true, ImGuiCond_FirstUseEver);
+		ImGui::SetNextItemOpen(false, ImGuiCond_FirstUseEver);
 		if (ImGui::TreeNodeEx(name.c_str(), ImGuiTreeNodeFlags_SpanFullWidth)) {
 			std::string tableId = "peers_table_" + name;
 			if (ImGui::BeginTable(tableId.c_str(), 2, tableFlags, ImVec2(-1, 0))) {
@@ -536,5 +692,46 @@ void DrawCharinfoPanel()
 			}
 			ImGui::TreePop();
 		}
+	}
+}
+
+static void DrawWatchesTab()
+{
+	const auto heals = charinfo::ListHealWatchers();
+	const auto buffs = charinfo::ListBuffWatchers();
+	const auto cures = charinfo::ListCureWatchers();
+	const size_t total = heals.size() + buffs.size() + cures.size();
+
+	ImGui::Text("Configured watchers: %zu", total);
+	ImGui::Separator();
+
+	if (total == 0) {
+		ImGui::Text("No watchers registered.");
+		return;
+	}
+
+	auto drawHeal = [](const charinfo::HealWatcherParams& p) { DrawHealCriteria(p); };
+	auto drawBuff = [](const charinfo::BuffWatcherParams& p) { DrawBuffCriteria(p); };
+	auto drawCure = [](const charinfo::CureWatcherParams& p) { DrawCureCriteria(p); };
+
+	DrawWatchersByKindScope(charinfo::WatcherKind::Heal, "HEAL", heals, drawHeal);
+	DrawWatchersByKindScope(charinfo::WatcherKind::Buff, "BUFF", buffs, drawBuff);
+	DrawWatchersByKindScope(charinfo::WatcherKind::Cure, "CURE", cures, drawCure);
+}
+
+} // namespace
+
+void DrawCharinfoPanel()
+{
+	if (ImGui::BeginTabBar("charinfo_tabs")) {
+		if (ImGui::BeginTabItem("Peers")) {
+			DrawPeersTab();
+			ImGui::EndTabItem();
+		}
+		if (ImGui::BeginTabItem("Watches")) {
+			DrawWatchesTab();
+			ImGui::EndTabItem();
+		}
+		ImGui::EndTabBar();
 	}
 }
