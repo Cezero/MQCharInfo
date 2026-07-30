@@ -4,11 +4,13 @@
 
 #include "Watchers.h"
 #include "Charinfo.h"
+#include "CharinfoPeer.h"
 #include "mq/Plugin.h"
 #include <mq/base/String.h>
 
 #include <eqlib/game/Constants.h>
 #include <eqlib/game/PcClient.h>
+#include <eqlib/game/Spells.h>
 
 #include <algorithm>
 #include <cctype>
@@ -168,11 +170,21 @@ bool InScope(WatcherScope scope, const std::string& peerName, const std::vector<
 	return false;
 }
 
+bool SpellIsHot(int32_t spellId)
+{
+	if (spellId <= 0)
+		return false;
+	EQ_Spell* spell = GetSpellByID(spellId);
+	return spell && IsSPAEffect(spell, SPA_HEALDOT);
+}
+
 bool HealMatches(const HealWatcherParams& p, const CharinfoPeer& peer)
 {
 	if (!InScope(p.scope, peer.name, p.names))
 		return false;
 	if (!ClassAllowed(p.classes, peer.class_info.short_name))
+		return false;
+	if (p.isHot && HasBuffForPeer(peer, p.spellId))
 		return false;
 	return peer.pct_hps >= p.minHp && peer.pct_hps <= p.maxHp;
 }
@@ -267,6 +279,7 @@ bool HealParamsEqual(const HealWatcherParams& a, const HealWatcherParams& b)
 		&& a.maxHp == b.maxHp
 		&& a.classes == b.classes
 		&& a.names == b.names;
+	// isHot is derived from spellId; omit from equality
 }
 
 bool BuffParamsEqual(const BuffWatcherParams& a, const BuffWatcherParams& b)
@@ -512,6 +525,7 @@ bool RegisterHealWatcher(const HealWatcherParams& params)
 	NormalizeNameList(p.names);
 	if (p.scope == WatcherScope::List && p.names.empty())
 		return false;
+	p.isHot = SpellIsHot(p.spellId);
 
 	for (auto& w : s_heal) {
 		if (HealParamsEqual(w.params, p))

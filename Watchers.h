@@ -42,6 +42,8 @@ struct HealWatcherParams {
 	int32_t maxHp = 100;
 	std::vector<std::string> classes;
 	std::vector<std::string> names;
+	// Set at RegisterHealWatcher from SPA_HEALDOT (100); not part of Lua signature input.
+	bool isHot = false;
 };
 
 struct BuffWatcherParams {

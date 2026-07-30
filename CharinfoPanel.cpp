@@ -539,6 +539,8 @@ static std::string SpellLabel(int32_t spellId)
 static void DrawHealCriteria(const charinfo::HealWatcherParams& p)
 {
 	ImGui::Text("minHp=%d  maxHp=%d", p.minHp, p.maxHp);
+	if (p.isHot)
+		ImGui::Text("HoT (SPA 100): skip if spellId on Buff/ShortBuff");
 	ImGui::Text("classes: %s", JoinStrings(p.classes).c_str());
 	if (p.scope == charinfo::WatcherScope::List)
 		ImGui::Text("names: %s", JoinStrings(p.names).c_str());
