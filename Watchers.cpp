@@ -103,6 +103,15 @@ bool SameZoneAsLocal(const CharinfoPeer& peer)
 	return mq::ci_equals(peer.zone.short_name, local);
 }
 
+// NetBots-compatible state masks (Charinfo.cpp StateBits::DEAD / HOVER).
+constexpr uint32_t kStateDead  = 0x00000001;
+constexpr uint32_t kStateHover = 0x00100000;
+
+bool IsDeadOrHovering(const CharinfoPeer& peer)
+{
+	return (peer.state_bits & (kStateDead | kStateHover)) != 0;
+}
+
 bool IsSelfName(const std::string& name)
 {
 	const std::string self = LocalCharacterName();
@@ -794,6 +803,10 @@ void SyncWatchersForPeer(const std::string& name, const CharinfoPeer& peer)
 		return;
 	}
 	if (!SameZoneAsLocal(peer)) {
+		RemoveNameFromAll(nameLower);
+		return;
+	}
+	if (IsDeadOrHovering(peer)) {
 		RemoveNameFromAll(nameLower);
 		return;
 	}
