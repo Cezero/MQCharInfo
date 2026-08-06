@@ -71,6 +71,7 @@
 ---@field Height number
 ---@field PctHPs number
 ---@field PctMana number
+---@field PctAggro number Same as Me.PctAggro (0–100).
 ---@field TargetHP number
 ---@field FreeBuffSlots number
 ---@field Detrimentals number

@@ -301,6 +301,7 @@ CharinfoPeer FromPublish(const mq::proto::charinfo::CharinfoPublish& pub)
 	p.combat_state = pub.combat_state();
 	p.version = pub.version();
 	p.height = pub.height();
+	p.pct_aggro = pub.pct_aggro();
 
 	p.class_info.name = pub.class_info().name();
 	p.class_info.short_name = pub.class_info().short_name();
@@ -490,6 +491,8 @@ bool BuildPublishPayload(mq::proto::charinfo::CharinfoPublish* out)
 	out->set_pct_hps(pLocalPlayer->HPMax == 0 ? 0 : static_cast<int>(pLocalPlayer->HPCurrent * 100 / pLocalPlayer->HPMax));
 	out->set_pct_mana(pLocalPlayer->ManaCurrent >= 0 && pLocalPlayer->ManaMax > 0
 		? static_cast<int>(pLocalPlayer->ManaCurrent * 100 / pLocalPlayer->ManaMax) : 0);
+	out->set_pct_aggro(pAggroInfo
+		? static_cast<int>(pAggroInfo->aggroData[AD_Player].AggroPct) : 0);
 
 	// Target ID and PctHPs: same as NetBots MakeTARGT (MQ2NetBots.cpp) and MQ2SpawnType PctHPs
 	if (pTarget && pTarget->SpawnID) {
@@ -905,6 +908,7 @@ bool BuildUpdatePayload(const mq::proto::charinfo::CharinfoPublish& current,
 	}
 	ADD_SCALAR_F(version, Id::FIELD_version);
 	ADD_SCALAR_F(height, Id::FIELD_height);
+	ADD_SCALAR_I32(pct_aggro, Id::FIELD_pct_aggro);
 	if (current.has_experience() || previous.has_experience()) {
 		if (current.experience().SerializeAsString() != previous.experience().SerializeAsString()) {
 			auto* u = out->add_updates(); u->set_field_id(Id::FIELD_experience); *u->mutable_experience() = current.experience(); any = true;
@@ -1031,6 +1035,7 @@ bool ApplyFieldUpdate(const mq::proto::charinfo::FieldUpdate& update,
 		break;
 	case Id::FIELD_version: if (update.has_f()) peer->set_version(update.f()); break;
 	case Id::FIELD_height: if (update.has_f()) peer->set_height(update.f()); break;
+	case Id::FIELD_pct_aggro: if (update.has_i32()) peer->set_pct_aggro(update.i32()); break;
 	case Id::FIELD_experience: if (update.has_experience()) *peer->mutable_experience() = update.experience(); break;
 	case Id::FIELD_make_camp: if (update.has_make_camp()) *peer->mutable_make_camp() = update.make_camp(); break;
 	case Id::FIELD_macro: if (update.has_macro()) *peer->mutable_macro() = update.macro(); break;
@@ -1214,6 +1219,7 @@ bool ApplyFieldUpdate(const mq::proto::charinfo::FieldUpdate& update, CharinfoPe
 		break;
 	case Id::FIELD_version: if (update.has_f()) peer->version = update.f(); break;
 	case Id::FIELD_height: if (update.has_f()) peer->height = update.f(); break;
+	case Id::FIELD_pct_aggro: if (update.has_i32()) peer->pct_aggro = update.i32(); break;
 	case Id::FIELD_experience:
 		if (update.has_experience()) {
 			PeerExperienceInfo ex;

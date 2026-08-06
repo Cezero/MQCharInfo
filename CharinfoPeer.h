@@ -113,6 +113,7 @@ public:
 	int32_t combat_state = 0;
 	float version = 0;
 	float height = 0; // AvatarHeight; matches Spawn.Height
+	int32_t pct_aggro = 0; // same as Me.PctAggro
 
 	// Nested
 	PeerClassInfo class_info;

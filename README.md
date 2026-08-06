@@ -68,6 +68,7 @@ Each peer is a table with the following keys. All data is read-only and comes fr
 | `Height` | number | Avatar height (same as `Spawn.Height`). |
 | `PctHPs` | number | HP percent (0–100). |
 | `PctMana` | number | Mana percent (0–100). |
+| `PctAggro` | number | Aggro percent (0–100); same as `Me.PctAggro`. |
 | `TargetHP` | number | Current target’s HP percent (0–100). |
 | `FreeBuffSlots` | number | Free long buff slots. |
 | `Detrimentals` | number | Count of detrimental buffs. |

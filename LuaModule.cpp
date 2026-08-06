@@ -222,6 +222,7 @@ static void RegisterCharInfoUsertypes(sol::state_view L)
 		"Height", MakePeerFieldProperty(&charinfo::CharinfoPeer::height),
 		"PctHPs", MakePeerFieldProperty(&charinfo::CharinfoPeer::pct_hps),
 		"PctMana", MakePeerFieldProperty(&charinfo::CharinfoPeer::pct_mana),
+		"PctAggro", MakePeerFieldProperty(&charinfo::CharinfoPeer::pct_aggro),
 		"TargetHP", MakePeerFieldProperty(&charinfo::CharinfoPeer::target_hp),
 		"FreeBuffSlots", MakePeerFieldProperty(&charinfo::CharinfoPeer::free_buff_slots),
 		"Detrimentals", MakePeerFieldProperty(&charinfo::CharinfoPeer::detrimentals),

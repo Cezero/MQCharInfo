@@ -62,6 +62,12 @@ static void DrawPeerData(const charinfo::CharinfoPeer& peer)
 
 	ImGui::TableNextRow();
 	ImGui::TableSetColumnIndex(0);
+	ImGui::Text("PctAggro");
+	ImGui::TableSetColumnIndex(1);
+	ImGui::Text("%d", peer.pct_aggro);
+
+	ImGui::TableNextRow();
+	ImGui::TableSetColumnIndex(0);
 	ImGui::Text("TargetHP");
 	ImGui::TableSetColumnIndex(1);
 	ImGui::Text("%d", peer.target_hp);
